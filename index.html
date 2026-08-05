@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Classroom Seating Chart</title>
+  <meta name="description" content="A private, browser-based classroom seating chart maker.">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="app-header no-print">
+    <div>
+      <p class="eyebrow">Teacher workspace</p>
+      <h1>Classroom Seating Chart</h1>
+    </div>
+    <div class="header-actions">
+      <span id="saveStatus" class="save-status" role="status">Ready</span>
+      <button id="saveBtn" class="primary">Save now</button>
+    </div>
+  </header>
+
+  <div id="message" class="message no-print" role="status" aria-live="polite" hidden></div>
+
+  <section class="period-bar no-print" aria-label="Class period controls">
+    <label for="periodSelect">Class period</label>
+    <select id="periodSelect" aria-label="Select class period"></select>
+    <button id="addPeriodBtn">New period</button>
+    <button id="renamePeriodBtn">Rename</button>
+    <button id="deletePeriodBtn" class="danger">Delete</button>
+    <span class="period-spacer"></span>
+    <button id="exportBtn">Export backup</button>
+    <label class="button-like" for="importInput">Import backup</label>
+    <input id="importInput" type="file" accept="application/json,.json" hidden>
+    <button id="printBtn">Print chart</button>
+  </section>
+
+  <div id="welcome" class="welcome no-print" hidden>
+    <div class="welcome-card">
+      <p class="eyebrow">Start here</p>
+      <h2>Build your first seating chart</h2>
+      <p>Create a class period, paste in a roster, choose the number of physical desks, and arrange the room.</p>
+      <button id="welcomeCreateBtn" class="primary">Create a class period</button>
+      <p class="privacy-note">Privacy: student names stay only in this browser unless you export a backup. This app has no analytics or network data submission.</p>
+    </div>
+  </div>
+
+  <main id="workspace" class="workspace" hidden>
+    <aside class="sidebar no-print">
+      <details open>
+        <summary>Roster & desks</summary>
+        <div class="panel-body">
+          <label for="rosterInput">Student names <span class="hint">one per line or comma-separated</span></label>
+          <textarea id="rosterInput" rows="7" placeholder="Carlos Rivera&#10;Sam Lee"></textarea>
+          <div id="rosterWarning" class="inline-warning" role="alert" hidden></div>
+          <label for="deskCount">Physical desks <span class="hint">1–60</span></label>
+          <div class="inline-controls">
+            <input id="deskCount" type="number" min="1" max="60" inputmode="numeric">
+            <button id="applyDeskCountBtn">Update desks</button>
+          </div>
+          <button id="assignRosterBtn" class="wide primary">Assign / refresh roster</button>
+          <button id="shuffleBtn" class="wide">Rule-aware shuffle</button>
+        </div>
+      </details>
+
+      <details open>
+        <summary>Automatic layouts</summary>
+        <div class="panel-body layout-grid">
+          <button data-layout="rows">Rows</button>
+          <button data-layout="pairs">Pairs</button>
+          <button data-layout="pods">Pods of four</button>
+          <button data-layout="horseshoe">Horseshoe</button>
+          <button id="clearPodsBtn" class="wide">Clear pod groups</button>
+        </div>
+      </details>
+
+      <details open>
+        <summary>Room settings</summary>
+        <div class="panel-body">
+          <label for="orientationSelect">Room orientation</label>
+          <select id="orientationSelect">
+            <option value="top">Front at top</option>
+            <option value="bottom">Front at bottom</option>
+            <option value="left">Front at left</option>
+            <option value="right">Front at right</option>
+          </select>
+          <label class="check-row"><input id="snapToggle" type="checkbox"> Snap desks to grid</label>
+          <label for="gridSize">Grid size (pixels)</label>
+          <input id="gridSize" type="number" min="5" max="80" step="5">
+          <label class="check-row"><input id="podLabelsToggle" type="checkbox"> Show pod labels</label>
+          <label class="check-row"><input id="lockToggle" type="checkbox"> Lock desk layout</label>
+        </div>
+      </details>
+
+      <details open>
+        <summary>Seating rules</summary>
+        <div class="panel-body">
+          <label for="ruleStudentA">First student</label>
+          <select id="ruleStudentA"></select>
+          <label for="ruleStudentB">Second student</label>
+          <select id="ruleStudentB"></select>
+          <label for="ruleType">Rule</label>
+          <select id="ruleType">
+            <option value="near">Keep near each other</option>
+            <option value="far">Keep far apart</option>
+          </select>
+          <button id="addRuleBtn" class="wide">Add seating rule</button>
+          <ul id="rulesList" class="rule-list" aria-label="Active seating rules"></ul>
+          <details class="thresholds">
+            <summary>Distance thresholds</summary>
+            <label for="nearThreshold">Near: maximum pixels</label>
+            <input id="nearThreshold" type="number" min="20" max="1000">
+            <label for="farThreshold">Far: minimum pixels</label>
+            <input id="farThreshold" type="number" min="20" max="1000">
+          </details>
+        </div>
+      </details>
+
+      <div class="privacy-note">Student data is stored only in this browser. Export a backup before clearing browser data or moving devices.</div>
+    </aside>
+
+    <section class="chart-area">
+      <div class="print-heading">
+        <h2 id="printPeriodName"></h2>
+        <p id="printOrientation"></p>
+      </div>
+      <div class="chart-toolbar no-print">
+        <div>
+          <h2 id="chartTitle">Seating chart</h2>
+          <p id="chartMeta" class="hint"></p>
+        </div>
+        <span id="lockBadge" class="badge"></span>
+      </div>
+      <div id="room" class="room" aria-label="Classroom seating canvas">
+        <div id="frontLabel" class="room-edge front">Front of Room</div>
+        <div id="backLabel" class="room-edge back">Back of Room</div>
+        <div id="deskLayer" class="desk-layer"></div>
+      </div>
+      <section class="unassigned-section no-print" aria-labelledby="unassignedTitle">
+        <div>
+          <h3 id="unassignedTitle">Unassigned students</h3>
+          <p class="hint">Select a student, then choose an empty desk. You can also select two occupied desks to swap them.</p>
+        </div>
+        <div id="unassignedList" class="unassigned-list"></div>
+      </section>
+    </section>
+  </main>
+
+  <dialog id="nameDialog">
+    <form method="dialog" id="nameDialogForm">
+      <h2 id="nameDialogTitle">Create class period</h2>
+      <label for="periodNameInput">Period name</label>
+      <input id="periodNameInput" maxlength="80" required autocomplete="off">
+      <div class="dialog-actions">
+        <button id="nameDialogCancel" type="button" value="cancel">Cancel</button>
+        <button id="nameDialogConfirm" value="default" class="primary">Create</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="app.js"></script>
+</body>
+</html>
